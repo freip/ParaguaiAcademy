@@ -3,6 +3,11 @@
 .env.*
 node_modules/
 
+# Lista real de alunos (telefone de gente de verdade, e a senha são os 4
+# últimos dígitos do próprio número). Fica só na sua máquina. O modelo para
+# montar a sua é scripts/turma.exemplo.json.
+scripts/turma.json
+
 # Projetos de outras empresas e rascunhos que moravam neste repositório e
 # acabavam sendo publicados na raiz do site. Saíram do versionamento em
 # novembro/2026; continuam no histórico do Git, recuperáveis com:

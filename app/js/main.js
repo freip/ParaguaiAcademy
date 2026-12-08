@@ -2,7 +2,7 @@
 // área do aluno, e cuida da navegação por hash.
 import { sessaoAtiva } from "./lib/supabase.js";
 import {
-  carregarContexto, precisaTrocarSenha, temAcesso, sair as logout,
+  carregarContexto, precisaTrocarSenha, temAcesso, soCalculadora, sair as logout,
 } from "./auth.js";
 import { PAGINA_VENDAS } from "./config.js";
 import { montarNav } from "./nav.js";
@@ -104,7 +104,7 @@ function render() {
   }
   if (base === "#/trocar-senha") {
     if (!ctx) { location.hash = "#/entrar"; return; }
-    telaSimples(trocarSenha.render());
+    telaSimples(trocarSenha.render(ctx));
     trocarSenha.aoMontar?.(ctx, app);
     return;
   }
@@ -115,6 +115,10 @@ function render() {
     if (!ctx) { location.hash = "#/entrar"; return; }
     if (precisaTrocarSenha(ctx)) { location.hash = "#/trocar-senha"; return; }
     if (!temAcesso(ctx)) { irParaVendas(); return; }   // logado, mas sem acesso pago
+    // Conta só da calculadora: qualquer outra rota volta para ela.
+    if (soCalculadora(ctx) && base !== "#/app/calculadora") {
+      location.hash = "#/app/calculadora"; return;
+    }
     montarShell();
     montarNav(ctx);
     const view = document.getElementById("view");

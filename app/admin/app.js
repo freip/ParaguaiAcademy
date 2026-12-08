@@ -161,10 +161,10 @@ const RENDER = {
     try { n = (await rest("regras_nota?select=*&id=eq.1"))?.[0] || {}; }
     catch (e) { sec.innerHTML = `<p class="msg erro">${esc(e.message)}</p>`; return; }
     sec.innerHTML = `<h1>Nota fiscal</h1>
-      <p class="muted">A calculadora usa só o <b>percentual</b> (o aluno liga a nota se quiser e pode editar o valor).
-        As duas primeiras linhas são a tabela de referência mostrada na etapa 6.</p>
+      <p class="muted">Tabela de referência mostrada na <b>etapa 6</b>. A calculadora não usa mais
+        estes valores: lá o aluno liga a nota e digita quanto ela custou, em reais.</p>
       <div class="card form-grid">
-      <label>Percentual usado na calculadora (%)<input id="n_pct" type="number" value="${n.percentual_acima ?? 7}"></label>
+      <label>Percentual de referência (%)<input id="n_pct" type="number" value="${n.percentual_acima ?? 7}"></label>
       <label>Referência: até o valor (R$)<input id="n_ate" type="number" value="${n.ate_valor ?? 1650}"></label>
       <label>Referência: valor fixo (R$)<input id="n_fix" type="number" value="${n.valor_fixo ?? 100}"></label>
       <label>WhatsApp de contato<input id="n_zap" value="${esc(n.contato_whatsapp || "")}"></label>
@@ -305,7 +305,7 @@ async function secaoAlunos(sec) {
   let perfis = [], acessos = [], progresso = [];
   try {
     [perfis, acessos, progresso] = await Promise.all([
-      rest("perfis?select=id,nome,whatsapp,caminho,papel,plano,criado_em&order=criado_em.desc"),
+      rest("perfis?select=id,nome,whatsapp,caminho,papel,plano,escopo,criado_em&order=criado_em.desc"),
       rest("acessos?select=usuario_id,nicho"),
       rest("progresso_etapas?select=usuario_id,etapa,status,concluida_em"),
     ]);
@@ -315,24 +315,33 @@ async function secaoAlunos(sec) {
   const alunos = (perfis || []).filter((p) => p.papel !== "admin");
   const nPro = alunos.filter((p) => p.plano === "pro").length;
 
+  const soCalc = (p) => p.escopo === "calculadora";
+  const nCalc = alunos.filter(soCalc).length;
+
   sec.innerHTML = `<h1>Alunos</h1>
     <div class="card"><h2>Criar conta</h2>
       <div class="form-grid"><label>Número (WhatsApp)<input id="a_num" placeholder="+5531999999999"></label>
       <label>Senha provisória<input id="a_sen" value="mudar123"></label>
       <label>Plano<select id="a_plano"><option value="standard">Standard</option><option value="pro">Pro</option></select></label>
+      <label>Acesso<select id="a_escopo"><option value="completo">Plataforma inteira</option><option value="calculadora">Só a calculadora</option></select></label>
       <label>Nome<input id="a_nome"></label>
+      <label class="chk"><input type="checkbox" id="a_trocar" checked> Pedir troca de senha no primeiro acesso</label>
       <div class="form-acoes"><button class="btn sm" id="a_criar">Criar</button><span id="a_msg"></span></div></div>
-      <p class="muted">O acesso é liberado no nicho <b>Geral</b> (único hoje). O plano define o que ele vê.</p></div>
-    <div class="card"><h2>Contas (${alunos.length} · ${nPro} no Pro)</h2>
-      <table class="tbl"><thead><tr><th>Nome</th><th>Número</th><th>Plano</th><th>Acesso</th><th>Caminho</th><th>Etapa</th><th>Ações</th></tr></thead>
+      <p class="muted">O acesso é liberado no nicho <b>Geral</b> (único hoje). O plano define o que ele vê;
+        <b>Só a calculadora</b> fecha o resto da plataforma, inclusive na API.</p></div>
+    <div class="card"><h2>Contas (${alunos.length} · ${nPro} no Pro · ${nCalc} só calculadora)</h2>
+      <table class="tbl"><thead><tr><th>Nome</th><th>Número</th><th>Plano</th><th>Acesso</th><th>Liberado</th><th>Etapa</th><th>Ações</th></tr></thead>
       <tbody>${alunos.map((p) => {
         const pro = p.plano === "pro";
+        const calc = soCalc(p);
         return `<tr>
         <td>${esc(p.nome || "—")}</td><td>${esc(p.whatsapp || "—")}</td>
         <td><span class="tag${pro ? " pro" : ""}">${pro ? "Pro" : "Standard"}</span></td>
+        <td>${calc ? "<b>só calculadora</b>" : "plataforma"}</td>
         <td>${temAcesso(p.id) ? "liberado" : "<b>sem acesso</b>"}</td>
-        <td>${esc(p.caminho)}</td><td>${etapaAtual(p.id)}</td>
+        <td>${calc ? "—" : etapaAtual(p.id)}</td>
         <td><button class="link" data-plano="${p.id}" data-para="${pro ? "standard" : "pro"}">${pro ? "Voltar ao Standard" : "Virar Pro"}</button>
+          <button class="link" data-escopo="${p.id}" data-para="${calc ? "completo" : "calculadora"}">${calc ? "Abrir a plataforma" : "Só calculadora"}</button>
           <button class="link" data-lib="${p.id}">${temAcesso(p.id) ? "Revogar acesso" : "Liberar acesso"}</button>
           <button class="link" data-rst="${p.id}">Resetar senha</button></td></tr>`;
       }).join("")}</tbody></table></div>`;
@@ -345,11 +354,21 @@ async function secaoAlunos(sec) {
         senha: sec.querySelector("#a_sen").value,
         nicho: NICHOS[0]?.slug || "geral",
         plano: sec.querySelector("#a_plano").value,
+        escopo: sec.querySelector("#a_escopo").value,
         nome: sec.querySelector("#a_nome").value.trim(),
+        trocar_senha: sec.querySelector("#a_trocar").checked,
       });
       msg(m, `Criado: ${d.phone}`, true); abrir("alunos");
     } catch (e) { msg(m, e.message); }
   };
+  sec.querySelectorAll("[data-escopo]").forEach((b) => b.onclick = async () => {
+    const para = b.dataset.para;
+    if (!confirm(para === "calculadora"
+      ? "Fechar a plataforma para este aluno? Ele fica só com a calculadora."
+      : "Abrir a plataforma inteira para este aluno?")) return;
+    try { await rest(`perfis?id=eq.${b.dataset.escopo}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ escopo: para }) }); abrir("alunos"); }
+    catch (e) { alert(e.message); }
+  });
   sec.querySelectorAll("[data-plano]").forEach((b) => b.onclick = async () => {
     const para = b.dataset.para;
     if (!confirm(`Mudar este aluno para o plano ${para === "pro" ? "Pro" : "Standard"}?`)) return;
@@ -371,8 +390,13 @@ async function secaoAlunos(sec) {
     } catch (e) { alert(e.message); }
   });
   sec.querySelectorAll("[data-rst]").forEach((b) => b.onclick = async () => {
-    const senha = prompt("Nova senha provisória (6+):", "mudar123"); if (!senha) return;
-    try { await chamarApi("/api/admin/resetar-senha", { usuario_id: b.dataset.rst, senha }); alert("Senha redefinida. O aluno troca no próximo acesso."); } catch (e) { alert(e.message); }
+    const senha = prompt("Nova senha (4+ — pode ser os 4 últimos dígitos do celular):", "mudar123");
+    if (!senha) return;
+    const trocar_senha = confirm("Pedir que ele troque a senha no próximo acesso?\n\nOK = pede  ·  Cancelar = usa essa senha como está");
+    try {
+      await chamarApi("/api/admin/resetar-senha", { usuario_id: b.dataset.rst, senha, trocar_senha });
+      alert(trocar_senha ? "Senha redefinida. O aluno troca no próximo acesso." : "Senha redefinida.");
+    } catch (e) { alert(e.message); }
   });
 }
 

@@ -16,6 +16,10 @@ export const NOME_PADRAO = "Importador";
 // onde vai quem não está logado ou ainda não tem acesso pago.
 export const PAGINA_VENDAS = "/";
 
+// Troca de senha: obrigatória no primeiro acesso e disponível a qualquer
+// momento pelo menu (fica fora de #/app porque é tela cheia, sem o shell).
+export const ROTA_SENHA = "#/trocar-senha";
+
 // ---------- Planos ----------
 // Rota da página que explica os dois planos e leva ao upgrade.
 export const ROTA_PLANO = "#/app/plano";

@@ -11,7 +11,8 @@ export function render() {
       <div class="field">
         <label for="num">Número (WhatsApp)</label>
         <input id="num" name="num" type="tel" inputmode="tel" autocomplete="username"
-               placeholder="(00) 00000-0000" required>
+               placeholder="99765-0085" required>
+        <span class="muted" style="font-size:13px">Pode ser com ou sem DDD.</span>
       </div>
       <div class="field">
         <label for="sen">Senha</label>

@@ -57,7 +57,7 @@ test("nota fiscal abaixo e acima de R$ 1.650", () => {
   assert.equal(desligada, 0);
 });
 
-test("nota fiscal por percentual simples (modo da calculadora)", () => {
+test("nota fiscal por percentual simples (tabela de referência)", () => {
   // Sem ate_valor: o percentual vale para qualquer valor de compra.
   assert.equal(r2(valorNota(1000, { ligada: true, percentual: 7 })), 70);
   assert.equal(r2(valorNota(2000, { ligada: true, percentual: 7 })), 140);
@@ -66,7 +66,21 @@ test("nota fiscal por percentual simples (modo da calculadora)", () => {
   assert.equal(r2(valorNota(1000, { ligada: true, percentual: 12 })), 120);
 });
 
-test("freteiro escolhido pelo aluno: percentual ou valor por unidade", () => {
+test("nota fiscal em reais (modo da calculadora)", () => {
+  // O aluno digita o valor; não depende do tamanho da compra.
+  assert.equal(valorNota(1000, { ligada: true, valor: 180 }), 180);
+  assert.equal(valorNota(9000, { ligada: true, valor: 180 }), 180);
+  assert.equal(valorNota(1000, { ligada: false, valor: 180 }), 0);
+  // Valor zerado é valor: não cai no percentual.
+  assert.equal(valorNota(2000, { ligada: true, valor: 0, percentual: 7 }), 0);
+  // Entra no custo total como qualquer outro custo rateável.
+  const itens = [{ preco_usd: 100, qtd: 2, frete: { tipo: null } }];
+  const res = calcular(itens, { cotacao: 5, nota: { ligada: true, valor: 180 }, ...semCustos });
+  assert.equal(r2(res.nota_valor), 180);
+  assert.equal(r2(res.custo_total), 1180); // 100*2*5 + 180
+});
+
+test("frete do freteiro: percentual ou valor por unidade", () => {
   const itens = [{ preco_usd: 20, qtd: 5, frete: { tipo: "percentual", valor: 18 } }];
   const pct = calcular(itens, { cotacao: 5, nota: { ligada: false }, ...semCustos });
   assert.equal(r2(pct.freteiro_total), 90); // 18% de 20*5*5 = 500

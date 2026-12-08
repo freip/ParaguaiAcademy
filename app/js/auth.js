@@ -14,12 +14,40 @@ export function normalizarTelefone(entrada) {
   return "+" + d;
 }
 
+// O Supabase exige senha de 6+ caracteres, mas o aluno entra com os 4 últimos
+// dígitos do celular. Senha curta é completada sempre do mesmo jeito — aqui e
+// na criação da conta (api/admin/_comum.js e scripts/criar-turma.mjs) —, então
+// o aluno digita só os 4 dígitos. Senha de 6+ passa intacta.
+export const senhaAuth = (senha) => {
+  const s = String(senha ?? "");
+  return s.length >= 6 ? s : `${s}.pa${s}`;
+};
+
+// Números para tentar no login, na ordem. A conta é criada com o celular sem
+// DDD (ex.: +55997650085), mas muita gente digita com DDD por costume: tentar
+// as duas formas evita o "senha incorreta" que não é senha.
+export function telefonesCandidatos(entrada) {
+  let d = String(entrada || "").replace(/\D/g, "").replace(/^0+/, "");
+  if (d.length < 8) return [];
+  if (d.startsWith("55") && d.length > 11) d = d.slice(2); // digitou o +55
+  const fones = ["+55" + d];
+  if (d.length === 10 || d.length === 11) fones.push("+55" + d.slice(2)); // sem o DDD
+  return fones;
+}
+
 export async function entrar(numero, senha) {
-  const phone = normalizarTelefone(numero);
-  if (!phone || phone.length < 13) throw new Error("Informe um número válido com DDD.");
+  const fones = telefonesCandidatos(numero);
+  if (!fones.length) throw new Error("Informe seu número de celular.");
   if (!senha) throw new Error("Informe sua senha.");
-  await authToken("password", { phone, password: senha });
-  return carregarContexto();
+  const password = senhaAuth(senha);
+  let ultimoErro;
+  for (const phone of fones) {
+    try {
+      await authToken("password", { phone, password });
+      return carregarContexto();
+    } catch (e) { ultimoErro = e; }
+  }
+  throw ultimoErro;
 }
 
 export function sair() { limparSessao(); }
@@ -41,6 +69,9 @@ export async function carregarContexto() {
     uid,
     perfil,
     plano: perfil?.plano === "pro" ? "pro" : "standard",
+    // O admin nunca fica preso à calculadora (precisa conferir as telas).
+    escopo: perfil?.escopo === "calculadora" && perfil?.papel !== "admin"
+      ? "calculadora" : "completo",
     acessos: acessos || [],
     progresso: progresso || [],
     nichos: (acessos || []).map((a) => a.nicho),
@@ -52,7 +83,7 @@ export async function trocarSenha(novaSenha) {
   if (!novaSenha || novaSenha.length < 6) {
     throw new Error("A senha precisa ter pelo menos 6 caracteres.");
   }
-  await atualizarUsuario({ password: novaSenha });
+  await atualizarUsuario({ password: senhaAuth(novaSenha) });
   await rpc("concluir_troca_senha");
 }
 
@@ -61,6 +92,10 @@ export async function trocarSenha(novaSenha) {
 export const temAcesso = (ctx) => !!ctx && ctx.nichos.length > 0;
 
 export const precisaTrocarSenha = (ctx) => !!ctx?.perfil?.deve_trocar_senha;
+
+// Conta liberada só para a calculadora: o resto da plataforma fica fechado.
+// A tela só esconde; quem barra de verdade é a RLS (0013_escopo_calculadora).
+export const soCalculadora = (ctx) => ctx?.escopo === "calculadora";
 
 export const statusEtapa = (ctx, n) =>
   ctx?.progresso?.find((p) => p.etapa === n)?.status || "bloqueada";

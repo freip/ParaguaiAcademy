@@ -2,8 +2,8 @@
 // menu inferior (celular). Itens do Pro aparecem com cadeado no Standard.
 import { ic } from "./lib/icons.js";
 import { logoHTML } from "./lib/logo.js";
-import { GRUPO_COMUNIDADE, ROTA_PLANO, NOME_PADRAO, TOTAL_ETAPAS } from "./config.js";
-import { trilhaConcluida, etapaAtual, ehPro } from "./auth.js";
+import { GRUPO_COMUNIDADE, ROTA_PLANO, ROTA_SENHA, NOME_PADRAO, TOTAL_ETAPAS } from "./config.js";
+import { trilhaConcluida, etapaAtual, ehPro, soCalculadora } from "./auth.js";
 import * as Upgrade from "./components/Upgrade.js";
 
 const iniciais = (nome) => (nome || "").trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase() || "AL";
@@ -29,6 +29,8 @@ const OUTROS = [
   { id: "suporte",       rota: "#/app/suporte",       nome: "Suporte",       icone: "help" },
   { id: "certificado",   rota: "#/app/certificado",   nome: "Certificado",   icone: "award", certificado: true },
 ];
+// Sempre visível, em qualquer escopo.
+const SENHA = { id: "senha", rota: ROTA_SENHA, nome: "Trocar senha", icone: "lock" };
 
 const rotaBase = () => "#" + (location.hash.slice(1) || "/app").split("/").slice(0, 3).join("/");
 const ativo = (rota) => rotaBase() === rota ? " ativo" : "";
@@ -53,6 +55,14 @@ function itemLink(item, ctx, { ib = 19 } = {}) {
 
 function blocoPerfil(ctx) {
   const nome = ctx?.perfil?.nome || NOME_PADRAO;
+  // Sem plano a oferecer, o bloco do perfil não leva a lugar nenhum.
+  if (soCalculadora(ctx)) {
+    return `<div class="profile">
+      <div class="avatar">${iniciais(ctx?.perfil?.nome)}</div>
+      <div class="profile-info"><b class="nome">${nome}</b>
+        <div class="perfil-selos"><span class="selo-plano">Calculadora</span></div></div>
+    </div>`;
+  }
   return `<a class="profile" href="${ROTA_PLANO}">
     <div class="avatar">${iniciais(ctx?.perfil?.nome)}</div>
     <div class="profile-info"><b class="nome">${nome}</b>
@@ -61,6 +71,16 @@ function blocoPerfil(ctx) {
 }
 
 function sidebar(ctx) {
+  if (soCalculadora(ctx)) {
+    return `<a class="brand" href="#/app/calculadora">${logoHTML()}</a>
+      ${blocoPerfil(ctx)}
+      <nav class="side-nav">
+        ${itemLink(FERRAMENTAS[0], ctx)}
+        <div class="nav-group-label">Conta</div>
+        ${itemLink(SENHA, ctx)}
+        <a class="nav" href="#/sair"><span class="ib">${ic("logout", 19)}</span>Sair</a>
+      </nav>`;
+  }
   const rodape = ehPro(ctx)
     ? `<a class="btn-comunidade" href="${GRUPO_COMUNIDADE}" target="_blank" rel="noopener">Comunidade de importados</a>`
     : `<a class="btn-upgrade" href="${ROTA_PLANO}">${ic("star", 14)} Conhecer o plano Pro</a>`;
@@ -74,16 +94,21 @@ function sidebar(ctx) {
       ${DO_PRO.map((i) => itemLink(i, ctx)).join("")}
       <div class="nav-group-label">Mais</div>
       ${OUTROS.map((i) => itemLink(i, ctx)).join("")}
+      <div class="nav-group-label">Conta</div>
+      ${itemLink(SENHA, ctx)}
     </nav>
     ${rodape}`;
 }
 
 function topbar(ctx) {
   const nome = ctx?.perfil?.nome || NOME_PADRAO;
-  const selo = ehPro(ctx)
-    ? Upgrade.selo(ctx)
-    : `<a class="selo-plano link-plano" href="${ROTA_PLANO}">${ic("star", 11)} Virar Pro</a>`;
-  return `<a class="brand" href="#/app">${logoHTML()}</a>
+  const inicio = soCalculadora(ctx) ? "#/app/calculadora" : "#/app";
+  const selo = soCalculadora(ctx)
+    ? '<span class="selo-plano">Calculadora</span>'
+    : ehPro(ctx)
+      ? Upgrade.selo(ctx)
+      : `<a class="selo-plano link-plano" href="${ROTA_PLANO}">${ic("star", 11)} Virar Pro</a>`;
+  return `<a class="brand" href="${inicio}">${logoHTML()}</a>
     <span class="sp"></span>
     ${selo}
     <button class="notif" aria-label="Notificações">${ic("bell", 18)}</button>
@@ -91,6 +116,12 @@ function topbar(ctx) {
 }
 
 function bottomnav(ctx) {
+  // Só a calculadora: o menu de baixo vira calculadora + conta.
+  if (soCalculadora(ctx)) {
+    return `<a class="${ativo("#/app/calculadora")}" href="#/app/calculadora">${ic("calc", 20)}Calcular</a>
+      <a class="${ativo(ROTA_SENHA)}" href="${ROTA_SENHA}">${ic("lock", 20)}Senha</a>
+      <a href="#/sair">${ic("logout", 20)}Sair</a>`;
+  }
   const curtos = [
     { id: "inicio", rota: "#/app", nome: "Início", icone: "home" },
     { id: "trilha", rota: "#/app/trilha", nome: "Trilha", icone: "map" },
@@ -103,6 +134,7 @@ function bottomnav(ctx) {
 }
 
 function sheetMais(ctx) {
+  if (soCalculadora(ctx)) return ""; // esse menu nem abre nesse escopo
   const itens = [...FERRAMENTAS.slice(2), ...DO_PRO, ...OUTROS];
   const upgrade = ehPro(ctx) ? "" : Upgrade.faixa(ctx, { compacta: true, texto: "Compras coletivas e mentoria exclusiva." });
   return `<div class="row-between" style="margin-bottom:8px">
@@ -112,6 +144,7 @@ function sheetMais(ctx) {
     ${upgrade}
     ${itens.map((i) => itemLink(i, ctx)).join("")}
     <a class="nav" href="${ROTA_PLANO}"><span class="ib">${ic("star", 19)}</span>Meu plano${ehPro(ctx) ? "" : '<span class="lock-tip">Standard</span>'}</a>
+    ${itemLink(SENHA, ctx)}
     <a class="nav" href="#/sair">${ic("logout", 19)}<span class="ib" style="display:none"></span>Sair</a>`;
 }
 

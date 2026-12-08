@@ -25,6 +25,14 @@ export function normalizarTelefone(entrada) {
   return "+" + d;
 }
 
+// O Supabase exige senha de 6+ caracteres, mas o aluno entra com os 4 últimos
+// dígitos do celular. Senha curta é completada sempre do mesmo jeito — tem de
+// bater com app/js/auth.js e scripts/criar-turma.mjs. Senha de 6+ passa intacta.
+export const senhaAuth = (senha) => {
+  const s = String(senha ?? "");
+  return s.length >= 6 ? s : `${s}.pa${s}`;
+};
+
 export async function lerBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
   try { return JSON.parse(req.body || "{}"); } catch { return {}; }

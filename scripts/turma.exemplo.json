@@ -1,0 +1,28 @@
+{
+  "_leiame": [
+    "MODELO. Copie para scripts/turma.json e troque pelos alunos de verdade:",
+    "    cp scripts/turma.exemplo.json scripts/turma.json",
+    "",
+    "O turma.json NÃO vai para o Git: ele tem telefone de gente de verdade e,",
+    "como a senha são os 4 últimos dígitos do próprio número, publicá-lo seria",
+    "publicar as senhas. Ele fica só na sua máquina.",
+    "",
+    "login    o número que o aluno digita na tela de entrar (sem DDD, sem +55).",
+    "         A conta no Supabase vira +55<login>. A senha são os 4 últimos",
+    "         dígitos desse número — o script calcula, não precisa escrever.",
+    "whatsapp o número de verdade, com DDD. Vai para perfis.whatsapp, só para",
+    "         você saber de quem é a conta; não serve para entrar.",
+    "nome     opcional, aparece na barra lateral e na lista do admin.",
+    "",
+    "escopo   'calculadora' (só a calculadora) ou 'completo' (a plataforma).",
+    "plano    'standard' ou 'pro'.",
+    "",
+    "Confira antes de gravar:  node scripts/criar-turma.mjs --teste"
+  ],
+  "escopo": "calculadora",
+  "plano": "standard",
+  "alunos": [
+    { "login": "999990001", "whatsapp": "+55 11 99999-0001", "nome": "Aluna de Exemplo" },
+    { "login": "999990002", "whatsapp": "+55 21 99999-0002", "nome": "" }
+  ]
+}

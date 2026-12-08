@@ -3,20 +3,20 @@
 //
 // Três decisões que deixam a tela leve:
 //  - a lista de produtos só aparece quando o aluno pesquisa algo;
-//  - o freteiro é escolhido pelo aluno (% da compra OU R$ por unidade);
+//  - o frete é digitado pelo aluno (% da compra OU R$ por unidade), sem
+//    precisar escolher um freteiro da lista;
 //  - só quatro custos ficam à vista; o resto mora em "Mais custos".
 import { esc, brl, usd, data } from "../lib/format.js";
-import { ic } from "../lib/icons.js";
 import { skeletonLista, vazio, erro, toast } from "../lib/dom.js";
 import {
   calcular, precoMinimo, precoSugerido, lucroUnit, margemReal,
 } from "../lib/calculadora.js";
 import { cotacaoUSD } from "../lib/cotacao.js";
 import {
-  buscarProdutos, regraNota, listaFreteiros, regrasFreteiro,
-  configuracoes, mapaConfig, salvarSimulacao, listarSimulacoes, excluirSimulacao,
+  buscarProdutos, configuracoes, mapaConfig,
+  salvarSimulacao, listarSimulacoes, excluirSimulacao,
 } from "../lib/dados.js";
-import { linkWhatsFreteiro } from "./freteiros.js";
+import { soCalculadora } from "../auth.js";
 import * as Upgrade from "../components/Upgrade.js";
 
 const n2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -24,7 +24,8 @@ const soDigitos = (s) => String(s || "").replace(/\D/g, "");
 
 // Embalagem já vem preenchida com o valor que a maioria usa (editável).
 const EMBALAGEM_PADRAO = 50;
-const NOTA_PCT_PADRAO = 7;
+// Percentual de frete mais comum; é só o ponto de partida do campo.
+const FRETE_PCT_PADRAO = 18;
 
 export async function montar(ctx, app, container, opts = {}) {
   const brasil = ctx.perfil?.caminho === "brasil";
@@ -33,12 +34,11 @@ export async function montar(ctx, app, container, opts = {}) {
     produtos: [],
     itens: [],
     cotacao: 5.4, cotacaoFonte: "",
-    freteiroId: null,
     freteModo: "percentual",   // "percentual" (% da compra) ou "valor" (R$/unidade)
-    fretePct: 18,
+    fretePct: FRETE_PCT_PADRAO,
     freteValor: 0,
     notaLigada: false,         // opcional: o aluno liga se for emitir
-    notaPct: NOTA_PCT_PADRAO,
+    notaValor: 0,              // quanto a nota custou, em reais
     embalagem: EMBALAGEM_PADRAO,
     frete_brasil: 0,
     transporte: 0,
@@ -49,37 +49,16 @@ export async function montar(ctx, app, container, opts = {}) {
   };
 
   container.innerHTML = skeletonLista(5);
-  let freteiros = [], regras = [], config = {};
+  let config = {};
   try {
-    const [cot, fr, rg, nt, cfg] = await Promise.all([
-      cotacaoUSD(), listaFreteiros(), regrasFreteiro(), regraNota(), configuracoes(),
-    ]);
+    const [cot, cfg] = await Promise.all([cotacaoUSD(), configuracoes()]);
     // No caminho Brasil o preço do item já é em reais: a conversão é 1 para 1.
     estado.cotacao = brasil ? 1 : n2(cot.valor);
     estado.cotacaoFonte = cot.fonte || "";
-    freteiros = fr || []; regras = rg || [];
-    const nota = (nt || [])[0];
-    estado.notaPct = n2(nota?.percentual_acima ?? NOTA_PCT_PADRAO) || NOTA_PCT_PADRAO;
     config = mapaConfig(cfg);
-    estado.freteiroId = freteiros[0]?.id || null;
-    aplicarPadraoDoFreteiro();
   } catch (e) { container.innerHTML = erro(e.message); return; }
 
-  // ----- freteiro -----
-  const freteiroAtual = () => freteiros.find((f) => f.id === estado.freteiroId);
-  const regrasDoFreteiro = () => regras.filter((r) => r.freteiro_id === estado.freteiroId);
-
-  // Sugere o modo e o valor pela tabela do freteiro; o aluno pode trocar.
-  function aplicarPadraoDoFreteiro() {
-    const rs = regras.filter((r) => r.freteiro_id === estado.freteiroId && r.valor != null);
-    const perc = rs.find((r) => r.tipo === "percentual");
-    const fixo = rs.find((r) => r.tipo === "fixo_unidade");
-    if (perc) estado.fretePct = n2(perc.valor);
-    if (fixo) estado.freteValor = n2(fixo.valor);
-    estado.freteModo = perc ? "percentual" : fixo ? "valor" : estado.freteModo;
-  }
-
-  // Mesma cobrança para todos os itens: é o aluno que escolhe como é cobrado.
+  // Mesma cobrança para todos os itens: é o aluno que diz como é cobrado.
   function freteDoItem() {
     if (brasil) return { tipo: null };
     return estado.freteModo === "percentual"
@@ -93,8 +72,8 @@ export async function montar(ctx, app, container, opts = {}) {
     }));
     return calcular(itensCalc, {
       cotacao: estado.cotacao,
-      // Percentual simples sobre a compra (sem faixa de valor fixo).
-      nota: { ligada: !brasil && estado.notaLigada, percentual: estado.notaPct },
+      // Valor da nota em reais, digitado pelo aluno.
+      nota: { ligada: !brasil && estado.notaLigada, valor: estado.notaValor },
       transporte: brasil ? 0 : estado.transporte,
       frete_brasil: estado.frete_brasil,
       embalagem: estado.embalagem,
@@ -117,7 +96,7 @@ export async function montar(ctx, app, container, opts = {}) {
     container.innerHTML = `
       ${opts.embutido ? "" : `<h1>Calculadora</h1>
         <p class="sub">Quanto custa de verdade e por quanto revender.</p>
-        <p class="dica mt-2">Dica: a aula de como usar está na <a class="link" href="#/app/trilha/3">etapa 3 da trilha</a>.</p>`}
+        ${soCalculadora(ctx) ? "" : `<p class="dica mt-2">Dica: a aula de como usar está na <a class="link" href="#/app/trilha/3">etapa 3 da trilha</a>.</p>`}`}
       <div class="calc-grid mt-3">
         <div class="calc-left">
           <div class="card">
@@ -136,7 +115,7 @@ export async function montar(ctx, app, container, opts = {}) {
         <div class="calc-right"><div class="card res-fixo" id="resumo"></div></div>
       </div>
       <div class="card mt-3"><h2>Minhas simulações</h2><div id="lista-sim" class="mt-3"></div></div>
-      ${opts.embutido ? "" : `<div class="mt-4">${Upgrade.faixa(ctx, {
+      ${opts.embutido || soCalculadora(ctx) ? "" : `<div class="mt-4">${Upgrade.faixa(ctx, {
         titulo: "Comprando junto, a conta fecha melhor",
         texto: "No Pro você entra no grupo de compras coletivas, divide o frete e manda a simulação para a mentoria revisar.",
       })}</div>`}
@@ -201,37 +180,24 @@ export async function montar(ctx, app, container, opts = {}) {
       <div class="custo-linha"><label>${rot}${dica ? `<span class="muted origem">${dica}</span>` : ""}</label>
         <input class="in-num" data-campo="${nome}" type="number" min="0" step="0.01" value="${val}"></div>`;
 
-    const link = linkWhatsFreteiro(freteiroAtual()?.whatsapp);
-    const tabela = regrasDoFreteiro()
-      .filter((r) => r.valor != null)
-      .slice(0, 3)
-      .map((r) => `${esc(r.faixa || r.nicho)}: ${r.tipo === "percentual" ? `${r.valor}%` : `${brl(r.valor)}/un`}`)
-      .join(" · ");
-
     const blocoFreteiro = brasil ? "" : `
-      <div class="custo-linha"><label>Freteiro</label>
-        <select data-sel="freteiro">${freteiros.map((x) =>
-          `<option value="${x.id}" ${x.id === estado.freteiroId ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select>
-        ${link ? `<a class="link" target="_blank" rel="noopener" href="${link}">${ic("send", 14)} pedir valor</a>` : ""}</div>
-      <div class="custo-linha"><label>Como ele cobra<span class="muted origem">eletrônico costuma ser valor fixo; perfume, percentual</span></label>
+      <div class="custo-linha"><label>Como o freteiro cobra<span class="muted origem">eletrônico costuma ser valor fixo; perfume, percentual</span></label>
         <div class="toggle-sel">
           <button class="chip-btn sm${estado.freteModo === "percentual" ? " on" : ""}" data-acao="frete-modo" data-val="percentual">% da compra</button>
           <button class="chip-btn sm${estado.freteModo === "valor" ? " on" : ""}" data-acao="frete-modo" data-val="valor">R$ por unidade</button>
         </div></div>
       <div class="custo-linha">
-        <label>${estado.freteModo === "percentual" ? "Percentual do freteiro (%)" : "Valor por unidade (R$)"}</label>
+        <label>${estado.freteModo === "percentual" ? "Percentual do frete (%)" : "Valor por unidade (R$)"}</label>
         ${estado.freteModo === "percentual"
           ? `<input class="in-num" data-campo="fretePct" type="number" min="0" step="0.5" value="${estado.fretePct}">`
           : `<input class="in-num" data-campo="freteValor" type="number" min="0" step="1" value="${estado.freteValor}">`}
-        <span class="muted origem" id="esp-frete">dá ${brl(res.freteiro_total)}</span></div>
-      ${tabela ? `<p class="muted tabela-dica">Tabela do freteiro: ${tabela}.
-        <a class="link" href="#/app/freteiros">ver completa</a></p>` : ""}`;
+        <span class="muted origem" id="esp-frete">dá ${brl(res.freteiro_total)}</span></div>`;
 
     const blocoNota = brasil ? "" : `
       <div class="custo-linha"><label class="chk-inline"><input type="checkbox" data-sel="nota" ${estado.notaLigada ? "checked" : ""}>
-        Vou emitir nota fiscal<span class="muted origem">opcional · % sobre a compra</span></label>
-        <input class="in-num" data-campo="notaPct" type="number" min="0" step="0.5" value="${estado.notaPct}" ${estado.notaLigada ? "" : "disabled"}>
-        <span class="muted origem" id="esp-nota">${estado.notaLigada ? `dá ${brl(res.nota_valor)}` : "desligada"}</span></div>`;
+        Vou emitir nota fiscal<span class="muted origem">opcional · quanto a nota custou</span></label>
+        <input class="in-num" data-campo="notaValor" type="number" min="0" step="0.01" value="${estado.notaValor}" ${estado.notaLigada ? "" : "disabled"}>
+        <span class="muted origem">R$</span></div>`;
 
     corpo.innerHTML = `
       ${brasil ? "" : `<div class="custo-linha"><label>Dólar hoje (R$)${estado.cotacaoFonte ? `<span class="muted origem">fonte: ${esc(estado.cotacaoFonte)}</span>` : ""}</label>
@@ -257,9 +223,7 @@ export async function montar(ctx, app, container, opts = {}) {
       av.push(`Este pedido está abaixo do mínimo da loja (${usd(lojas[0])}).`);
     }
     if (!brasil && estado.itens.length) {
-      const min = regrasDoFreteiro().map((r) => r.compra_minima_brl).find((v) => v);
-      if (min && res.mercadoria_brl < min) av.push(`Abaixo da compra mínima do freteiro (${brl(min)}).`);
-      if (estado.freteModo === "percentual" && !estado.fretePct) av.push("Confirme o percentual do freteiro antes de comprar.");
+      if (estado.freteModo === "percentual" && !estado.fretePct) av.push("Confirme o percentual do frete antes de comprar.");
       if (estado.freteModo === "valor" && !estado.freteValor) av.push("Confirme o valor por unidade com o freteiro.");
     }
     return av;
@@ -366,9 +330,9 @@ export async function montar(ctx, app, container, opts = {}) {
   }
 
   const parametros = () => ({
-    cotacao: estado.cotacao, freteiroId: estado.freteiroId,
+    cotacao: estado.cotacao,
     freteModo: estado.freteModo, fretePct: estado.fretePct, freteValor: estado.freteValor,
-    notaLigada: estado.notaLigada, notaPct: estado.notaPct,
+    notaLigada: estado.notaLigada, notaValor: estado.notaValor,
     embalagem: estado.embalagem, frete_brasil: estado.frete_brasil,
     transporte: estado.transporte, outros: estado.outros,
   });
@@ -391,12 +355,12 @@ export async function montar(ctx, app, container, opts = {}) {
     const p = s.parametros || {};
     Object.assign(estado, {
       cotacao: p.cotacao ?? estado.cotacao,
-      freteiroId: p.freteiroId ?? estado.freteiroId,
       freteModo: p.freteModo ?? estado.freteModo,
       fretePct: p.fretePct ?? estado.fretePct,
       freteValor: p.freteValor ?? estado.freteValor,
       notaLigada: p.notaLigada ?? false,
-      notaPct: p.notaPct ?? estado.notaPct,
+      // Simulação antiga guardava só o percentual: vira valor na mercadoria dela.
+      notaValor: p.notaValor ?? (p.notaPct ? n2((p.notaPct / 100) * (s.resultado?.mercadoria_brl || 0)) : 0),
       embalagem: p.embalagem ?? EMBALAGEM_PADRAO,
       frete_brasil: p.frete_brasil ?? 0,
       transporte: p.transporte ?? 0,
@@ -453,20 +417,16 @@ export async function montar(ctx, app, container, opts = {}) {
     atualizarEspelhos();
   };
 
-  // Atualiza só os "espelhos" de valor do bloco de custos, sem redesenhar os
-  // inputs (o aluno continua digitando).
+  // Atualiza só o "espelho" de valor do frete, sem redesenhar os inputs
+  // (o aluno continua digitando).
   function atualizarEspelhos() {
-    const res = computar();
-    const f = el("esp-frete"); if (f) f.textContent = `dá ${brl(res.freteiro_total)}`;
-    const n = el("esp-nota"); if (n) n.textContent = estado.notaLigada ? `dá ${brl(res.nota_valor)}` : "desligada";
+    const f = el("esp-frete"); if (f) f.textContent = `dá ${brl(computar().freteiro_total)}`;
   }
 
   container.onchange = (ev) => {
     const t = ev.target;
     if (t.dataset?.campo === "margemCustom") { const v = +t.value; estado.margem = v > 0 ? v / 100 : null; atualizarResumo(); return; }
-    const sel = t.dataset?.sel;
-    if (sel === "freteiro") { estado.freteiroId = +t.value; aplicarPadraoDoFreteiro(); renderCustos(); atualizarResumo(); }
-    else if (sel === "nota") { estado.notaLigada = t.checked; renderCustos(); atualizarResumo(); }
+    if (t.dataset?.sel === "nota") { estado.notaLigada = t.checked; renderCustos(); atualizarResumo(); }
   };
 
   container.onclick = async (ev) => {

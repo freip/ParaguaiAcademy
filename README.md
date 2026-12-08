@@ -38,6 +38,33 @@ compras coletivas, contato da mentoria) nem são enviadas ao Standard.
 
 Nicho: existe só o **Geral**. Nenhuma tela filtra por nicho.
 
+## Até onde a conta vai (escopo)
+
+Além do plano, `perfis.escopo` diz quanto da plataforma a conta abre:
+
+| escopo | O que ele vê |
+|---|---|
+| `completo` | tudo (o padrão de todo aluno) |
+| `calculadora` | só a calculadora e as próprias simulações |
+
+O admin troca em **Alunos → Só calculadora / Abrir a plataforma**. Esconder o
+menu não basta: a RLS do `0013` fecha no banco os fornecedores, os freteiros,
+as regras de frete, os vídeos e o checklist das etapas. O admin nunca entra
+nesse escopo, para conseguir conferir as telas.
+
+## Senha de 4 dígitos
+
+A turma da calculadora entra com o celular e os **4 últimos dígitos** como
+senha. O Supabase exige 6+ caracteres, então `senhaAuth()` completa a senha
+curta sempre do mesmo jeito (`0085` → `0085.pa0085`) e o aluno digita só os 4.
+Senha de 6+ passa intacta. A função está repetida — e precisa continuar igual —
+em `app/js/auth.js`, `api/admin/_comum.js` e `scripts/criar-turma.mjs`.
+
+O login aceita o número com ou sem DDD: `telefonesCandidatos()` tenta as duas
+formas antes de dizer que a senha está errada. Trocar de senha fica no menu
+(**Conta → Trocar senha**, rota `#/trocar-senha`), além da troca obrigatória no
+primeiro acesso quando `perfis.deve_trocar_senha` está ligado.
+
 ## Estrutura
 
 ```
@@ -68,9 +95,11 @@ midia/                Imagens compartilhadas (logo, fotos da fronteira)
 api/                  Funções serverless (Vercel)
   cotacao.js          Cotação USD-BRL (cache 1h)
   admin/              criar-aluno, resetar-senha (usam a service role)
-supabase/             Migrações SQL (rode 0001..0012 em ordem)
+supabase/             Migrações SQL (rode 0001..0013 em ordem)
 test/                 Testes da calculadora (node --test)
-scripts/              criar-aluno.mjs (atalho de terminal; o admin faz isso pela tela)
+scripts/              criar-aluno.mjs  um aluno pelo terminal (o admin faz pela tela)
+                      criar-turma.mjs  a turma inteira de uma vez
+                      turma.json       a lista que o criar-turma.mjs lê
 ```
 
 ## Rodar localmente
@@ -89,7 +118,7 @@ funcionam publicado no Vercel). Testes: `npm test` (ou `node --test test/calcula
 ## Banco de dados (Supabase)
 
 1. No Supabase: SQL Editor → cole e rode `supabase/APLICAR-TUDO.sql`
-   (junta as migrações 0001–0012 na ordem; em banco que já existe, rode só os
+   (junta as migrações 0001–0013 na ordem; em banco que já existe, rode só os
    arquivos que faltam, de `supabase/migrations/`).
 2. Authentication → Providers → ative **Phone** (não precisa de SMS).
 3. Crie o usuário admin (Authentication → Users, por e-mail) e promova:
@@ -105,12 +134,41 @@ funcionam publicado no Vercel). Testes: `npm test` (ou `node --test test/calcula
 - A chave pública (publishable) fica em `app/js/config.js` e `app/admin/sb.js` — é
   pública por design; a RLS do banco é quem protege os dados.
 
+## Criar uma turma de uma vez
+
+Para várias contas de uma vez (ex.: quem entra só na calculadora), monte a
+lista a partir do modelo e rode, da raiz do projeto:
+
+```
+cp scripts/turma.exemplo.json scripts/turma.json    # edite com os alunos reais
+$env:SUPABASE_SERVICE_ROLE_KEY = "a service role do Supabase"
+node scripts/criar-turma.mjs --teste   # mostra a tabela, não grava nada
+node scripts/criar-turma.mjs           # cria de verdade
+```
+
+No `turma.json`, `login` é o número que o aluno digita (a conta vira
+`+55<login>` e a senha são os 4 últimos dígitos) e `whatsapp` é o número de
+verdade, guardado só para você saber de quem é a conta. Rodar duas vezes não
+duplica: quem já existe tem senha, nome e escopo atualizados.
+
+> `scripts/turma.json` **não vai para o Git**: tem telefone de gente de
+> verdade e, como a senha são os 4 últimos dígitos do próprio número,
+> versioná-lo seria versionar as senhas. Ele fica só na sua máquina.
+
+## Nada que não seja site pode ser commitado sem pensar
+
+A Root Directory na Vercel é a raiz do repositório: **todo arquivo versionado
+vira URL pública**. O `.vercelignore` tira do deploy o que não é site
+(`scripts/`, `supabase/`, `test/`, `README.md`). Pasta nova que não seja site
+entra lá antes do primeiro deploy.
+
 ## Admin
 
 Acesse `/app/admin.html`, entre com o e-mail/senha de uma conta com `papel='admin'`.
-Seções: Alunos (criar conta, mudar o plano, liberar/revogar acesso, resetar
-senha), Vídeos (colar URL), Fornecedores (marcar **Premium** = só Pro),
-Freteiros, Nota fiscal, Lojas, Produtos (importar CSV) e Configurações.
+Seções: Alunos (criar conta, mudar o plano, abrir/fechar a plataforma,
+liberar/revogar acesso, resetar senha), Vídeos (colar URL), Fornecedores
+(marcar **Premium** = só Pro), Freteiros, Nota fiscal, Lojas, Produtos
+(importar CSV) e Configurações.
 ```
 CSV de produtos — colunas: loja, nome, marca, sku, nicho, preco_usd, imagem_url, url, em_estoque
 ```

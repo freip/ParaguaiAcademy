@@ -38,14 +38,17 @@ export function freteDoItem(item, cotacao) {
 
 /**
  * Valor da nota fiscal a partir da mercadoria em R$.
- * Dois modos, decididos por `ate_valor`:
- *  - percentual simples (o que a calculadora usa): só `{ligada, percentual}`,
- *    sem `ate_valor` → percentual sobre o valor todo da compra;
+ * Três modos, na ordem em que são testados:
+ *  - valor em reais (o que a calculadora usa): `{ligada, valor}` → o aluno
+ *    digita quanto a nota custou, sem conta nenhuma;
+ *  - percentual simples: `{ligada, percentual}` → percentual sobre o valor
+ *    todo da compra;
  *  - faixa com valor fixo (tabela antiga): com `ate_valor` e `valor_fixo`,
  *    cobra o fixo até esse valor e o percentual acima dele.
  */
 export function valorNota(mercadoria_brl, nota) {
   if (!nota || !nota.ligada) return 0;
+  if (nota.valor != null) return num(nota.valor);
   const pct = nota.percentual != null ? nota.percentual : nota.percentual_acima;
   if (nota.ate_valor != null && mercadoria_brl <= num(nota.ate_valor)) {
     return num(nota.valor_fixo);

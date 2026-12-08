@@ -1,0 +1,19 @@
+# A Root Directory na Vercel é a raiz do repositório, então TODO arquivo
+# versionado é servido como arquivo público do site. O que está aqui fica
+# fora do deploy — continua no Git, só não vira URL.
+#
+# A sintaxe é a do .gitignore: comentário só em linha própria, nunca no fim
+# de uma linha de caminho.
+#
+# Se criar alguma pasta nova que não seja site (dados, notas, dumps),
+# acrescente aqui antes do primeiro deploy.
+
+# Scripts de terminal e a lista de alunos
+scripts/
+
+# Migrações, schema e políticas de RLS
+supabase/
+
+test/
+.github/
+README.md
