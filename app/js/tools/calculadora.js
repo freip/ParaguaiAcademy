@@ -12,6 +12,7 @@ import {
   calcular, precoSugerido, lucroUnit, margemReal,
 } from "../lib/calculadora.js";
 import { cotacaoUSD } from "../lib/cotacao.js";
+import { imprimirDocumento } from "../lib/imprimir.js";
 import {
   buscarProdutos, configuracoes, mapaConfig,
   salvarSimulacao, listarSimulacoes, excluirSimulacao,
@@ -429,9 +430,7 @@ export async function montar(ctx, app, container, opts = {}) {
         ? `frete de <b>${n2(estado.fretePct)}%</b> da compra`
         : `frete de <b>${brl(estado.freteValor)}</b> por unidade`;
 
-    const bloco = document.createElement("div");
-    bloco.id = "calc-pdf";
-    bloco.innerHTML = `
+    const corpo = `
       <div class="pdf-topo">
         <div><b>Paraguai Academy</b><span>Simulação de custo e revenda</span></div>
         <div class="pdf-data">${data(new Date().toISOString())}</div>
@@ -472,14 +471,7 @@ export async function montar(ctx, app, container, opts = {}) {
         O dólar, o frete, a nota e o preço de venda mudam a conta — confirme com a loja e com o
         freteiro antes de fechar a compra. Este documento não é nota fiscal nem orçamento.</p>`;
 
-    document.body.appendChild(bloco);
-    // afterprint não é confiável em todo navegador; o timeout é a rede de
-    // segurança para o bloco não ficar pendurado no DOM.
-    let limpo = false;
-    const limpar = () => { if (!limpo) { limpo = true; bloco.remove(); } };
-    window.addEventListener("afterprint", limpar, { once: true });
-    window.print();
-    setTimeout(limpar, 1500);
+    imprimirDocumento(corpo, `Simulacao Paraguai Academy`);
   }
 
   function montarPedido() {
