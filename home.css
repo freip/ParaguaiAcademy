@@ -4,10 +4,18 @@
    - o herói de lá vira grid de duas colunas a partir de 900px porque tem um
      vídeo ao lado; aqui não tem vídeo, então ele volta a ser uma coluna só;
    - os cards de lá (.medo) são um grid de três colunas esperando pergunta,
-     texto e resposta; aqui o card tem só título e texto.
+     texto e resposta; aqui o card tem só ícone, título e texto;
+   - a marca de lá começa escondida e só aparece pelo onerror do <img> do
+     logo; aqui a marca é sempre o desenho, sem arquivo no meio.
 
-   Tudo o mais (cores, botões, .etapas, .serve-grid, .fatos-grid, rodapé)
-   é reaproveitado de vendas.css sem mudança. */
+   Tudo o mais (cores, botões, .etapas, .serve-grid, .fatos-grid, a faixa de
+   provas e o fechamento com foto) é reaproveitado de vendas.css sem mudança. */
+
+/* ---------- Marca ----------
+   O arquivo /midia/paraguai-academy-logo.png não existe; na página de vendas
+   a marca em texto só aparece quando o <img> falha. Aqui ela é o padrão, sem
+   o pisca-pisca de carregar uma imagem que vai dar erro. */
+.marca-sempre { display: inline-flex; }
 
 /* ---------- Herói sem vídeo ---------- */
 @media (min-width: 900px) {
@@ -15,10 +23,26 @@
     display: flex;
     flex-direction: column;
     gap: 22px;
-    max-width: 72ch;
+    max-width: 68ch;
   }
 }
 .heroi-curto .heroi-titulo { max-width: 20ch; }
+
+.home-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  align-self: flex-start;
+  padding: 7px 15px 7px 11px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid var(--linha-escura);
+  color: var(--texto-claro-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: .3px;
+}
+.home-selo img { display: block; }
 
 /* Botão discreto do topo: o da página de vendas é amarelo e grita. */
 .btn-entrar {
@@ -57,10 +81,19 @@
   background: rgba(255, 255, 255, .055);
   border: 1px solid rgba(255, 255, 255, .1);
 }
+.home-card-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(244, 180, 0, .14);
+  color: var(--amarelo);
+  margin-bottom: 14px;
+}
 .home-card h3 { font-size: 17px; color: #fff; }
 .home-card p { font-size: 14.5px; color: var(--texto-claro-2); margin-top: 10px; }
 
-/* ---------- Bloco de entrada ---------- */
-.home-entrar { text-align: center; }
-.home-entrar .sub { margin-left: auto; margin-right: auto; }
-.home-entrar .btn.grande { width: auto; }
+/* ---------- Fechamento ---------- */
+.home-ajuda { margin-top: 16px; font-size: 13px; color: var(--texto-claro-3); }

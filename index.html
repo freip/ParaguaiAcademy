@@ -9,6 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Paraguai Academy">
 <meta property="og:description" content="Trilha em 8 etapas, calculadora de custo real, fornecedores verificados e freteiros com tabela.">
+<meta property="og:image" content="/midia/fronteira-topo.jpg">
 <meta name="theme-color" content="#0A1C4A">
 <link rel="icon" href="/midia/paraguai-academy-icone.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,13 +20,14 @@
 </head>
 <body>
 
-<!-- =========================== TOPO =========================== -->
-<header class="heroi heroi-curto">
+<!-- =========================== TOPO ===========================
+     A foto da fronteira entra pela variável --foto-topo, igual na página de
+     vendas. Lá quem define é o vendas.js (lendo conteudo.js); aqui a home é
+     estática, então o valor vem direto no style. -->
+<header class="heroi heroi-curto" style="--foto-topo:url('/midia/fronteira-topo.jpg')">
   <nav class="topo">
     <a class="marca" href="/" aria-label="Paraguai Academy">
-      <img class="marca-logo" src="/midia/paraguai-academy-logo.png" alt="Paraguai Academy"
-        onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">
-      <span class="marca-fallback">
+      <span class="marca-fallback marca-sempre">
         <svg viewBox="0 0 110 90" aria-hidden="true">
           <path d="M6 8 L30 8 L58 45 L30 82 L6 82 L34 45 Z" fill="#19A35A"/>
           <path d="M50 8 L74 8 L102 45 L74 82 L50 82 L78 45 Z" fill="#F4B400"/>
@@ -37,9 +39,13 @@
   </nav>
 
   <div class="heroi-corpo">
+    <span class="home-selo">
+      <img src="/midia/paraguai-academy-icone.svg" alt="" width="22" height="18">
+      Plataforma de importação
+    </span>
     <h1 class="heroi-titulo">Importação do Paraguai, do pedido à revenda.</h1>
-    <p class="heroi-subtitulo">A Paraguai Academy é a plataforma onde quem compra no Paraguai
-      aprende o caminho, calcula o custo real e encontra as lojas e os freteiros já verificados.</p>
+    <p class="heroi-subtitulo">A Paraguai Academy é onde quem compra no Paraguai aprende o
+      caminho, calcula o custo real e encontra as lojas e os freteiros já verificados.</p>
 
     <div class="home-acoes">
       <a class="btn grande" href="/app/#/entrar">Entrar na plataforma</a>
@@ -62,6 +68,56 @@
       <div class="fato"><b>Fornecedores</b><span>lojas verificadas no Paraguai e no Brasil</span></div>
       <div class="fato"><b>Freteiros</b><span>quem atravessa, quanto cobra e o prazo</span></div>
     </div>
+  </div>
+</section>
+
+<!-- =========================== OS ALUNOS ===========================
+     Fotos reais enviadas pelos alunos nos grupos de compra. A faixa rola
+     sozinha: o trilho tem dois grupos idênticos e anda -50%, então o fim
+     emenda no começo (ver .provas-trilho em vendas.css). -->
+<section class="secao mais-escura provas">
+  <div class="dentro">
+    <h2>Os alunos e as caixas que chegaram</h2>
+    <p class="sub">Fotos enviadas por alunos nos grupos de compra da Academy —
+      do pedido fechado na loja à caixa aberta em casa.</p>
+  </div>
+
+  <div class="provas-faixa">
+    <div class="provas-trilho">
+      <div class="provas-grupo">
+        <img src="/midia/provas/prova-01.jpg" alt="Mesa de aluno com perfumes, iPhones e notebook recebidos do Paraguai" loading="lazy">
+        <img src="/midia/provas/prova-02.jpg" alt="Encomendas embaladas chegando do freteiro" loading="lazy">
+        <img src="/midia/provas/prova-03.jpg" alt="Caixa aberta com perfumes protegidos por plástico-bolha" loading="lazy">
+        <img src="/midia/provas/prova-04.jpg" alt="Prateleira de revenda montada com body splash" loading="lazy">
+        <img src="/midia/provas/prova-05.jpg" alt="Estoque de perfumes árabes recebido por aluno" loading="lazy">
+        <img src="/midia/provas/prova-06.jpg" alt="Caixa de atacado com uma dúzia de perfumes" loading="lazy">
+        <img src="/midia/provas/prova-07.jpg" alt="Duas encomendas embaladas que chegaram na casa do aluno" loading="lazy">
+        <img src="/midia/provas/prova-08.jpg" alt="Perfumes Club de Nuit e Asad recebidos" loading="lazy">
+        <img src="/midia/provas/prova-09.jpg" alt="Lote com kits de perfume e cremes" loading="lazy">
+        <img src="/midia/provas/prova-10.jpg" alt="Compra de perfumes variados conferida em casa" loading="lazy">
+        <img src="/midia/provas/prova-11.jpg" alt="Perfumes Asad, Yara e Veneno recebidos pelo aluno" loading="lazy">
+        <img src="/midia/provas/prova-12.jpg" alt="Perfumes recebidos em compra de atacado" loading="lazy">
+      </div>
+      <div class="provas-grupo" aria-hidden="true">
+        <img src="/midia/provas/prova-01.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-02.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-03.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-04.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-05.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-06.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-07.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-08.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-09.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-10.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-11.jpg" alt="" loading="lazy">
+        <img src="/midia/provas/prova-12.jpg" alt="" loading="lazy">
+      </div>
+    </div>
+  </div>
+
+  <div class="dentro">
+    <p class="provas-obs">Fotos enviadas por alunos nos grupos de compra.
+      Resultados variam de pessoa para pessoa.</p>
   </div>
 </section>
 
@@ -121,17 +177,36 @@
 
     <div class="home-cards">
       <div class="home-card">
+        <span class="home-card-ic">
+          <svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8"/>
+            <path d="M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15v4"/>
+          </svg>
+        </span>
         <h3>Calculadora</h3>
         <p>Monta o pedido, soma mercadoria, frete, nota, embalagem e envio, e mostra o custo
           por unidade. A partir da margem que você escolher, sugere o preço de venda — e dá
           para exportar a tabela em PDF.</p>
       </div>
       <div class="home-card">
+        <span class="home-card-ic">
+          <svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9h18l-1.5 11a2 2 0 0 1-2 1.8H6.5a2 2 0 0 1-2-1.8Z"/>
+            <path d="M3 9l2.2-4.4A2 2 0 0 1 7 3.5h10a2 2 0 0 1 1.8 1.1L21 9"/>
+            <path d="M9 13h6"/>
+          </svg>
+        </span>
         <h3>Fornecedores e freteiros</h3>
         <p>Lojas verificadas do Paraguai e do Brasil, com pedido mínimo, forma de pagamento e
           contato. Freteiros com tabela de preço, prazo e mensagem pronta para combinar.</p>
       </div>
       <div class="home-card">
+        <span class="home-card-ic">
+          <svg class="ic" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 11l2 2 4-4"/>
+            <path d="M21 12a9 9 0 1 1-6.2-8.6"/>
+          </svg>
+        </span>
         <h3>Trilha e simulações</h3>
         <p>As 8 etapas destravam na ordem, com checklist do que já ficou pronto. As contas que
           você faz ficam salvas para comparar pedidos e revisar depois.</p>
@@ -165,13 +240,19 @@
   </div>
 </section>
 
-<!-- =========================== ENTRAR =========================== -->
-<section class="secao clara-bg">
-  <div class="dentro home-entrar">
-    <h2>Já é aluno?</h2>
-    <p class="sub">Entre com seu número de WhatsApp e sua senha. É a mesma plataforma no
-      computador e no celular.</p>
-    <a class="btn grande" href="/app/#/entrar" style="margin-top:22px">Entrar na plataforma</a>
+<!-- =========================== ENTRAR ===========================
+     Mesma estrutura do fechamento da página de vendas: foto de um lado,
+     texto do outro. A foto vem da variável --foto-fechamento. -->
+<section class="secao fechamento-bg">
+  <div class="dentro fechamento-grid">
+    <div class="fechamento-foto" style="--foto-fechamento:url('/midia/fronteira-fechamento.jpg')"></div>
+    <div class="fechamento-texto">
+      <h2>Já é aluno?</h2>
+      <p class="sub">Entre com seu número de WhatsApp e sua senha. É a mesma plataforma no
+        computador e no celular, com a trilha, a calculadora e as listas sempre à mão.</p>
+      <a class="btn grande" href="/app/#/entrar" style="margin-top:22px">Entrar na plataforma</a>
+      <p class="home-ajuda">Esqueceu a senha? Fale com quem liberou seu acesso.</p>
+    </div>
   </div>
 </section>
 
@@ -179,9 +260,7 @@
   <div class="dentro">
     <div class="pe-topo">
       <a class="marca" href="/">
-        <img class="marca-logo" src="/midia/paraguai-academy-logo.png" alt="Paraguai Academy"
-          onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'">
-        <span class="marca-fallback">
+        <span class="marca-fallback marca-sempre">
           <svg viewBox="0 0 110 90" aria-hidden="true">
             <path d="M6 8 L30 8 L58 45 L30 82 L6 82 L34 45 Z" fill="#19A35A"/>
             <path d="M50 8 L74 8 L102 45 L74 82 L50 82 L78 45 Z" fill="#F4B400"/>
