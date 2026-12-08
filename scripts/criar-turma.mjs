@@ -110,7 +110,10 @@ async function main() {
       }
 
       // Libera o nicho (a area do aluno exige pelo menos um acesso).
-      const rAcesso = await fetch(`${SB_URL}/rest/v1/acessos`, {
+      // on_conflict e obrigatorio: sem ele o PostgREST resolve o conflito pela
+      // chave primaria (acessos.id), nao pela unique (usuario_id, nicho), e a
+      // segunda rodada estoura 23505 em vez de nao fazer nada.
+      const rAcesso = await fetch(`${SB_URL}/rest/v1/acessos?on_conflict=usuario_id,nicho`, {
         method: "POST",
         headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ usuario_id: uid, nicho }),

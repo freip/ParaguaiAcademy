@@ -49,7 +49,7 @@ async function main() {
   console.log("  Usuario criado:", uid, phone);
 
   // 2) Libera o nicho (service role ignora a RLS).
-  const rAcesso = await fetch(`${SB_URL}/rest/v1/acessos`, {
+  const rAcesso = await fetch(`${SB_URL}/rest/v1/acessos?on_conflict=usuario_id,nicho`, {
     method: "POST",
     headers: { ...headers, Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ usuario_id: uid, nicho }),

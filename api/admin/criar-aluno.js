@@ -22,7 +22,9 @@ export default async function handler(req, res) {
   if (!rc.ok) return res.status(400).json({ erro: novo.msg || novo.message || "Falha ao criar (número já existe?)." });
 
   if (nicho) {
-    await fetch(`${SB_URL}/rest/v1/acessos`, {
+    // on_conflict aponta a unique (usuario_id, nicho); sem ele o PostgREST
+    // tentaria resolver pela chave primaria e estouraria 23505 no repeteco.
+    await fetch(`${SB_URL}/rest/v1/acessos?on_conflict=usuario_id,nicho`, {
       method: "POST", headers: { ...admH(), Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ usuario_id: novo.id, nicho }),
     });

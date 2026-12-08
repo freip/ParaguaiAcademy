@@ -384,7 +384,7 @@ async function secaoAlunos(sec) {
         if (!confirm("Revogar o acesso deste aluno? Ele perde a área do aluno.")) return;
         await rest(`acessos?usuario_id=eq.${uid}`, { method: "DELETE", prefer: "return=minimal" });
       } else {
-        await rest("acessos", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: JSON.stringify({ usuario_id: uid, nicho }) });
+        await rest("acessos?on_conflict=usuario_id,nicho", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: JSON.stringify({ usuario_id: uid, nicho }) });
       }
       abrir("alunos");
     } catch (e) { alert(e.message); }

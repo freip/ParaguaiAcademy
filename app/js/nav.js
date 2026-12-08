@@ -6,7 +6,9 @@ import { GRUPO_COMUNIDADE, ROTA_PLANO, ROTA_SENHA, NOME_PADRAO, TOTAL_ETAPAS } f
 import { trilhaConcluida, etapaAtual, ehPro, soCalculadora } from "./auth.js";
 import * as Upgrade from "./components/Upgrade.js";
 
-const iniciais = (nome) => (nome || "").trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase() || "AL";
+// [...p][0] e não p[0]: tem aluno cujo nome no WhatsApp é só um emoji, e
+// cortar por índice parte o par de surrogates e vira "�" no avatar.
+const iniciais = (nome) => (nome || "").trim().split(/\s+/).slice(0, 2).map((p) => [...p][0] || "").join("").toUpperCase() || "AL";
 
 const PRINCIPAIS = [
   { id: "inicio", rota: "#/app",        nome: "Início",  icone: "home" },
