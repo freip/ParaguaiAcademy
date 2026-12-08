@@ -9,11 +9,18 @@ RLS) + funções serverless no Vercel.
 
 | Rota | O que é |
 |---|---|
-| `/` | Página de vendas (o visitante cai aqui) |
+| `/` | Home institucional: o que é a Academy. **Não vende nada** |
+| `/curso-basico` | Página de vendas (preço, oferta, garantia) |
+| `/baixar` | Entrega do guia gratuito (não indexada) |
 | `/app` | Área do aluno (SPA). Sem login, redireciona para `/` |
 | `/app/#/entrar` | Login do aluno (número + senha) |
 | `/app/admin.html` | Painel do admin |
 | `/api/*` | Funções serverless (cotação, criar/resetar aluno) |
+
+A separação é de propósito: aluno que digita o endereço principal cai na home,
+nunca numa página de oferta. Quem decide o destino é `app/js/config.js` —
+`PAGINA_INICIAL` (`/`) para quem não está logado e `PAGINA_VENDAS`
+(`/curso-basico`) para quem está logado e ainda não tem acesso pago.
 
 > A raiz do deploy na Vercel é a **raiz do repositório** (Root Directory vazio).
 > Os arquivos da página de vendas moram na raiz justamente por isso.
@@ -68,8 +75,10 @@ primeiro acesso quando `perfis.deve_trocar_senha` está ligado.
 ## Estrutura
 
 ```
-index.html            PÁGINA DE VENDAS (a raiz do site)
-vendas.css            Estilo da página de vendas
+index.html            HOME INSTITUCIONAL (a raiz do site). Estática, sem JS
+home.css              Os poucos ajustes que a home faz por cima de vendas.css
+curso-basico.html     PÁGINA DE VENDAS (serve em /curso-basico)
+vendas.css            Estilo das duas páginas acima
 vendas.js             Preço e links da venda (lê o Supabase, com fallback)
 conteudo.js           O que você preenche: vídeo, prazo, prints, fotos, CNPJ
 

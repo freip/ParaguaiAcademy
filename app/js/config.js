@@ -12,9 +12,13 @@ export const GRUPO_COMUNIDADE = "https://chat.whatsapp.com/CktozyU7vE9EQXjSPAumU
 // Nome usado quando o perfil não tem nome preenchido.
 export const NOME_PADRAO = "Importador";
 
-// Página de vendas: é a raiz do site (arquivo próprio, fora da SPA). É para
-// onde vai quem não está logado ou ainda não tem acesso pago.
-export const PAGINA_VENDAS = "/";
+// Páginas fora da SPA (arquivos próprios na raiz do site).
+// A raiz é institucional: fala da Academy, não vende. É para lá que vai quem
+// não está logado — aluno nenhum deve cair numa página de oferta.
+export const PAGINA_INICIAL = "/";
+// A oferta mora numa URL própria. Só vê quem está logado e ainda não tem
+// acesso pago, ou quem chega por um link de divulgação.
+export const PAGINA_VENDAS = "/curso-basico";
 
 // Troca de senha: obrigatória no primeiro acesso e disponível a qualquer
 // momento pelo menu (fica fora de #/app porque é tela cheia, sem o shell).

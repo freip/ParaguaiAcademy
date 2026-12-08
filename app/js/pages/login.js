@@ -1,6 +1,7 @@
 // Tela de login (número + senha).
 import { entrar } from "../auth.js";
 import { logoHTML } from "../lib/logo.js";
+import { PAGINA_VENDAS } from "../config.js";
 
 export function render() {
   return `<div class="auth-wrap"><div class="card auth-card">
@@ -22,7 +23,7 @@ export function render() {
       <p class="form-msg erro" id="msg-login" role="alert"></p>
     </form>
     <p class="muted mt-3" style="font-size:14px">
-      Ainda não tem acesso? <a class="link" href="#/aula-gratis">Conheça o curso</a>.
+      Ainda não tem acesso? <a class="link" href="${PAGINA_VENDAS}">Conheça o curso</a>.
     </p>
   </div></div>`;
 }

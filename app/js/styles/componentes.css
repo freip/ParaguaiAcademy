@@ -401,3 +401,42 @@ h2 .passo{display:inline-grid;place-items:center;width:24px;height:24px;border-r
   transition:opacity .2s,transform .2s;z-index:60;max-width:92vw;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media(min-width:900px){.toast{bottom:24px}}
+
+/* ---------- Exportar PDF da calculadora ----------
+   O bloco é montado na hora pelo tools/calculadora.js, impresso e removido.
+   Na tela ele nunca aparece; na impressão ele é a única coisa que sobra.
+   Deliberadamente em preto no branco e com cores fixas: o PDF sai do mesmo
+   jeito no tema claro e no escuro, e economiza tinta de quem imprime. */
+#calc-pdf{display:none}
+
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  body>*:not(#calc-pdf){display:none!important}
+  #calc-pdf{display:block;color:#000;background:#fff;font-size:11.5px;line-height:1.45}
+
+  .pdf-topo{display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:4px}
+  .pdf-topo b{display:block;font-size:17px;letter-spacing:.3px}
+  .pdf-topo span{display:block;font-size:11.5px;color:#444;margin-top:2px}
+  .pdf-topo .pdf-data{font-size:11.5px;color:#444;text-align:right}
+
+  .pdf-param{font-size:11px;color:#444;margin:10px 0 14px}
+  .pdf-param b{color:#000}
+
+  .pdf-tabela{width:100%;border-collapse:collapse;font-size:11.5px}
+  .pdf-tabela th,.pdf-tabela td{padding:7px 9px;border-bottom:1px solid #ccc;text-align:right}
+  .pdf-tabela th:first-child,.pdf-tabela td:first-child{text-align:left}
+  .pdf-tabela thead th{border-bottom:1.5px solid #000;font-size:10px;text-transform:uppercase;
+    letter-spacing:.6px;color:#000}
+  .pdf-tabela tbody tr{page-break-inside:avoid}
+  .pdf-tabela tfoot td{border-top:1.5px solid #000;border-bottom:0;font-weight:700;padding-top:10px}
+  .pdf-tabela .pdf-lucro{font-weight:700}
+
+  .pdf-resumo{margin-top:18px;display:flex;gap:28px;flex-wrap:wrap;
+    border-top:1px solid #ccc;padding-top:12px;page-break-inside:avoid}
+  .pdf-resumo div{min-width:120px}
+  .pdf-resumo small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#444}
+  .pdf-resumo b{display:block;font-size:15px;margin-top:3px}
+
+  .pdf-obs{margin-top:16px;font-size:10px;color:#555;max-width:95ch}
+}

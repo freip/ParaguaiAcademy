@@ -4,7 +4,7 @@ import { sessaoAtiva } from "./lib/supabase.js";
 import {
   carregarContexto, precisaTrocarSenha, temAcesso, soCalculadora, sair as logout,
 } from "./auth.js";
-import { PAGINA_VENDAS } from "./config.js";
+import { PAGINA_INICIAL, PAGINA_VENDAS } from "./config.js";
 import { montarNav } from "./nav.js";
 import * as login from "./pages/login.js";
 import * as trocarSenha from "./pages/trocarSenha.js";
@@ -62,10 +62,13 @@ const app = {
   },
   async recarregar() { try { ctx = await carregarContexto(); } catch {} },
   async atualizar() { await this.recarregar(); render(); },
-  sair() { logout(); ctx = null; location.replace(PAGINA_VENDAS); },
+  sair() { logout(); ctx = null; location.replace(PAGINA_INICIAL); },
 };
 
-// A página de vendas é um arquivo próprio (/plataforma), fora da SPA.
+// Duas saídas da SPA, e a diferença importa: quem não está logado vai para a
+// home institucional (nunca para uma página de oferta), e só quem está logado
+// sem acesso pago é levado à página do curso.
+const irParaInicio = () => { location.replace(PAGINA_INICIAL); };
 const irParaVendas = () => { location.replace(PAGINA_VENDAS); };
 
 function telaSimples(html) {
@@ -94,8 +97,8 @@ function render() {
 
   if (base.startsWith("#/sair")) { app.sair(); return; }
 
-  // Públicas: quem não está logado vai para a página de vendas.
-  if (base === "#/" || base === "#/aula-gratis") { irParaVendas(); return; }
+  // Públicas: quem não está logado vai para a home.
+  if (base === "#/" || base === "#/aula-gratis") { irParaInicio(); return; }
   if (base === "#/entrar") {
     if (ctx) { location.hash = "#/app"; return; }
     telaSimples(login.render());
@@ -131,7 +134,7 @@ function render() {
     return;
   }
 
-  irParaVendas();
+  irParaInicio();
 }
 
 async function boot() {

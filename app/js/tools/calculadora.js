@@ -9,7 +9,7 @@
 import { esc, brl, usd, data } from "../lib/format.js";
 import { skeletonLista, vazio, erro, toast } from "../lib/dom.js";
 import {
-  calcular, precoMinimo, precoSugerido, lucroUnit, margemReal,
+  calcular, precoSugerido, lucroUnit, margemReal,
 } from "../lib/calculadora.js";
 import { cotacaoUSD } from "../lib/cotacao.js";
 import {
@@ -258,6 +258,7 @@ export async function montar(ctx, app, container, opts = {}) {
       <p class="muted mt-3" style="font-size:12px">Valores estimados. Confirme dólar, frete e taxas antes de comprar.</p>
       ${estado.itens.length ? `<div class="res-acoes mt-3">
         <button class="btn sm" data-acao="salvar">Salvar</button>
+        <button class="btn plain sm" data-acao="exportar-pdf">Exportar PDF</button>
         <button class="btn plain sm" data-acao="compartilhar">Compartilhar</button>
         <button class="btn plain sm" data-acao="montar-pedido">Montar pedido</button></div>` : ""}`;
 
@@ -280,11 +281,11 @@ export async function montar(ctx, app, container, opts = {}) {
         <input class="in-num" data-campo="margemCustom" type="number" min="0" step="1" value="${estado.margem != null ? n2(estado.margem * 100) : ""}"></label>`;
       let tabela = '<p class="muted mt-3" style="font-size:13px">Escolha uma margem para ver o preço sugerido.</p>';
       if (estado.margem != null) {
-        tabela = `<table class="tabela mt-3"><thead><tr><th>Produto</th><th>Mínimo</th><th>Sugerido</th></tr></thead><tbody>${
+        tabela = `<table class="tabela mt-3"><thead><tr><th>Produto</th><th>Custo unitário</th><th>Sugerido</th></tr></thead><tbody>${
           estado.itens.map((it) => {
             const l = res.itens.find((x) => String(x.id) === String(it.id));
             const sug = precoSugerido(l.custo_unit, estado.margem, 0);
-            return `<tr><td>${esc(it.nome)}</td><td>${brl(precoMinimo(l.custo_unit, 0))}</td>
+            return `<tr><td>${esc(it.nome)}</td><td>${brl(l.custo_unit)}</td>
               <td><b>${sug == null ? "—" : brl(sug)}</b></td></tr>`;
           }).join("")}</tbody></table>`;
       }
@@ -376,6 +377,111 @@ export async function montar(ctx, app, container, opts = {}) {
     return `Simulação Paraguai Academy\n${linhas}\n\nCusto total: ${brl(res.custo_total)}\nCusto por unidade: ${brl(res.custo_medio)}\n\nValores estimados.`;
   }
 
+  // ----- relatório em PDF -----
+  // O preço de venda sai do jeito que o aluno escolheu na tela: pela margem,
+  // ou digitado item a item. Sem preço definido não há relatório para montar.
+  function precoVendaDoItem(it, custo_unit) {
+    if (estado.modo === "margem") {
+      return estado.margem != null ? precoSugerido(custo_unit, estado.margem, 0) : null;
+    }
+    const pv = +estado.precosVenda[it.id] || 0;
+    return pv > 0 ? pv : null;
+  }
+
+  function linhasRelatorio(res) {
+    return estado.itens.map((it) => {
+      const l = res.itens.find((x) => String(x.id) === String(it.id));
+      const custo_unit = l?.custo_unit || 0;
+      const qtd = it.qtd || 1;
+      const pv = precoVendaDoItem(it, custo_unit);
+      return {
+        nome: it.nome, qtd, custo_unit, preco_venda: pv,
+        custo_total: custo_unit * qtd,
+        venda_total: pv == null ? null : pv * qtd,
+        lucro: pv == null ? null : (pv - custo_unit) * qtd,
+      };
+    });
+  }
+
+  function exportarPDF() {
+    const res = computar();
+    const linhas = linhasRelatorio(res);
+    if (linhas.some((l) => l.preco_venda == null)) {
+      toast(estado.modo === "margem"
+        ? "Escolha uma margem antes de exportar."
+        : "Preencha o preço de venda de cada produto.");
+      return;
+    }
+    // Soma as linhas em vez de reaproveitar res.custo_total: o total impresso
+    // é sempre a soma do que está na tabela, nunca um número de outra conta.
+    const soma = (c) => linhas.reduce((s, l) => s + (l[c] || 0), 0);
+    const custoTotal = soma("custo_total");
+    const vendaTotal = soma("venda_total");
+    const lucroTotal = soma("lucro");
+    const margemTotal = vendaTotal > 0 ? (lucroTotal / vendaTotal) * 100 : 0;
+    const qtdTotal = linhas.reduce((s, l) => s + l.qtd, 0);
+
+    const comoPreco = estado.modo === "margem"
+      ? `margem de <b>${n2(estado.margem * 100)}%</b>`
+      : "preço de venda digitado por produto";
+    const comoFrete = brasil ? "caminho Brasil (sem freteiro)"
+      : estado.freteModo === "percentual"
+        ? `frete de <b>${n2(estado.fretePct)}%</b> da compra`
+        : `frete de <b>${brl(estado.freteValor)}</b> por unidade`;
+
+    const bloco = document.createElement("div");
+    bloco.id = "calc-pdf";
+    bloco.innerHTML = `
+      <div class="pdf-topo">
+        <div><b>Paraguai Academy</b><span>Simulação de custo e revenda</span></div>
+        <div class="pdf-data">${data(new Date().toISOString())}</div>
+      </div>
+      <p class="pdf-param">
+        ${estado.itens.length} ${estado.itens.length === 1 ? "produto" : "produtos"} ·
+        ${qtdTotal} ${qtdTotal === 1 ? "unidade" : "unidades"} ·
+        ${brasil ? "" : `dólar a <b>${brl(estado.cotacao)}</b> · `}${comoFrete} ·
+        ${comoPreco}${estado.notaLigada && !brasil ? ` · nota fiscal de <b>${brl(estado.notaValor)}</b>` : ""}
+      </p>
+      <table class="pdf-tabela">
+        <thead><tr>
+          <th>Produto</th><th>Qtd</th><th>Custo unitário</th><th>Revenda (un.)</th>
+          <th>Custo total</th><th>Venda total</th><th>Lucro líquido</th>
+        </tr></thead>
+        <tbody>${linhas.map((l) => `<tr>
+          <td>${esc(l.nome)}</td>
+          <td>${l.qtd}</td>
+          <td>${brl(l.custo_unit)}</td>
+          <td>${brl(l.preco_venda)}</td>
+          <td>${brl(l.custo_total)}</td>
+          <td>${brl(l.venda_total)}</td>
+          <td class="pdf-lucro">${brl(l.lucro)}</td>
+        </tr>`).join("")}</tbody>
+        <tfoot><tr>
+          <td>Total</td><td>${qtdTotal}</td><td></td><td></td>
+          <td>${brl(custoTotal)}</td><td>${brl(vendaTotal)}</td><td>${brl(lucroTotal)}</td>
+        </tr></tfoot>
+      </table>
+      <div class="pdf-resumo">
+        <div><small>Custo total</small><b>${brl(custoTotal)}</b></div>
+        <div><small>Venda total</small><b>${brl(vendaTotal)}</b></div>
+        <div><small>Lucro líquido</small><b>${brl(lucroTotal)}</b></div>
+        <div><small>Margem sobre a venda</small><b>${n2(margemTotal)}%</b></div>
+        <div><small>Custo por unidade</small><b>${brl(res.custo_medio)}</b></div>
+      </div>
+      <p class="pdf-obs">Valores estimados, calculados na plataforma da Paraguai Academy.
+        O dólar, o frete, a nota e o preço de venda mudam a conta — confirme com a loja e com o
+        freteiro antes de fechar a compra. Este documento não é nota fiscal nem orçamento.</p>`;
+
+    document.body.appendChild(bloco);
+    // afterprint não é confiável em todo navegador; o timeout é a rede de
+    // segurança para o bloco não ficar pendurado no DOM.
+    let limpo = false;
+    const limpar = () => { if (!limpo) { limpo = true; bloco.remove(); } };
+    window.addEventListener("afterprint", limpar, { once: true });
+    window.print();
+    setTimeout(limpar, 1500);
+  }
+
   function montarPedido() {
     const linhas = estado.itens.map((it) => `• ${it.qtd}x ${it.nome}`).join("\n");
     const texto = `Olá! Sou do grupo do Paraguai Academy e quero fazer este pedido:\n${linhas}\n\nPode confirmar o total?`;
@@ -449,6 +555,7 @@ export async function montar(ctx, app, container, opts = {}) {
     if (ac === "modo") { estado.modo = b.dataset.val; atualizarResumo(); return; }
     if (ac === "margem") { estado.margem = +b.dataset.val; atualizarResumo(); return; }
     if (ac === "salvar") { salvar(); return; }
+    if (ac === "exportar-pdf") { exportarPDF(); return; }
     if (ac === "compartilhar") {
       const texto = textoResumo();
       try { await navigator.clipboard.writeText(texto); toast("Resumo copiado"); } catch {}
