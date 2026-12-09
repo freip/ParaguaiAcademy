@@ -3,14 +3,20 @@
 //
 // Como usar (PowerShell), a partir da raiz do projeto:
 //   $env:SUPABASE_SERVICE_ROLE_KEY = "COLE_AQUI_A_SERVICE_ROLE_KEY"
-//   node scripts/criar-turma.mjs            # cria de verdade
-//   node scripts/criar-turma.mjs --teste    # só mostra o que faria
+//   node scripts/criar-turma.mjs                 # a turma toda
+//   node scripts/criar-turma.mjs --teste         # só mostra o que faria
+//   node scripts/criar-turma.mjs --so=988421515  # só esses logins (virgula separa)
 //
 // A service role key fica em: Supabase > Project Settings > API > service_role
 // (secret). Ela é secreta: nao suba no git nem compartilhe.
 //
 // Rodar duas vezes nao duplica nada: quem ja existe tem a senha, o nome e o
 // escopo atualizados.
+//
+// CUIDADO: "senha atualizada" vale para TODO MUNDO da lista. Depois que os
+// acessos ja foram distribuidos, rodar o script inteiro devolve a senha de
+// quem ja trocou a dela para os 4 digitos. Para acrescentar alguem novo (ou
+// mexer num aluno so), use --so= e nao encoste em quem ja esta usando.
 
 import { readFile } from "node:fs/promises";
 
@@ -18,6 +24,12 @@ const SB_URL = process.env.SB_URL || "https://jflqyoshiwiiwrjsmmzv.supabase.co";
 const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const TESTE = process.argv.includes("--teste");
 const ARQUIVO = new URL("./turma.json", import.meta.url);
+
+// --so=988421515,997650085 → mexe so nesses; vazio = turma toda.
+const SO = new Set(
+  (process.argv.find((a) => a.startsWith("--so=")) || "")
+    .slice(5).split(",").map((s) => s.replace(/\D/g, "")).filter(Boolean),
+);
 
 const sair = (msg) => { console.error("\n  " + msg + "\n"); process.exit(1); };
 
@@ -58,21 +70,29 @@ async function main() {
       + "      cp scripts/turma.exemplo.json scripts/turma.json");
   }
   const cfg = JSON.parse(cru);
-  const alunos = cfg.alunos || [];
+  const todos = cfg.alunos || [];
   const escopo = cfg.escopo === "calculadora" ? "calculadora" : "completo";
   const plano = cfg.plano === "pro" ? "pro" : "standard";
   const nicho = cfg.nicho || "geral";
 
-  // Confere a lista antes de tocar no banco: login repetido criaria confusao.
+  // Confere a lista inteira antes de tocar no banco, mesmo com --so: login
+  // repetido no arquivo criaria confusao mais tarde.
   const vistos = new Set();
-  for (const a of alunos) {
+  for (const a of todos) {
     const login = soDigitos(a.login);
     if (login.length < 8) sair(`Login curto demais: "${a.login}" (${a.nome || "sem nome"}).`);
     if (vistos.has(login)) sair(`Login repetido na lista: ${login}.`);
     vistos.add(login);
   }
 
-  console.log(`\n  ${alunos.length} alunos · escopo "${escopo}" · plano ${plano}${TESTE ? "  [TESTE: nada e gravado]" : ""}\n`);
+  if (SO.size) {
+    for (const l of SO) if (!vistos.has(l)) sair(`--so=${l} nao esta em turma.json.`);
+  }
+  const alunos = SO.size ? todos.filter((a) => SO.has(soDigitos(a.login))) : todos;
+
+  console.log(`\n  ${alunos.length} de ${todos.length} alunos · escopo "${escopo}" · plano ${plano}`
+    + `${SO.size ? `  [--so: o resto da turma nao e tocado]` : ""}`
+    + `${TESTE ? "  [TESTE: nada e gravado]" : ""}\n`);
 
   const existentes = TESTE ? new Map() : await usuariosPorTelefone();
   let criados = 0, atualizados = 0, falhas = 0;
