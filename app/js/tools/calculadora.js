@@ -28,6 +28,55 @@ const EMBALAGEM_PADRAO = 50;
 // Percentual de frete mais comum; é só o ponto de partida do campo.
 const FRETE_PCT_PADRAO = 18;
 
+// Colunas do PDF, fora "Produto", que está sempre lá. `interna: true` marca o
+// que o aluno NÃO mostra para o cliente dele — é o que ele pagou e o que
+// ganha. Desligar todas elas transforma o documento num catálogo.
+const PDF_COLUNAS = [
+  { id: "qtd",         rotulo: "Qtd" },
+  { id: "custo_unit",  rotulo: "Custo unitário", interna: true },
+  { id: "preco_venda", rotulo: "Preço de venda" },
+  { id: "custo_total", rotulo: "Custo total",    interna: true },
+  { id: "venda_total", rotulo: "Venda total" },
+  { id: "lucro",       rotulo: "Lucro líquido",  interna: true },
+];
+
+const PDF_PRESETS = {
+  completo: {
+    rotulo: "Completo",
+    colunas: { qtd: true, custo_unit: true, preco_venda: true, custo_total: true, venda_total: true, lucro: true },
+    indicadores: true, parametros: true,
+  },
+  catalogo: {
+    rotulo: "Catálogo",
+    colunas: { qtd: false, custo_unit: false, preco_venda: true, custo_total: false, venda_total: false, lucro: false },
+    indicadores: false, parametros: false,
+  },
+};
+
+// Só o que é estado; o rótulo do preset fica de fora.
+const doPreset = (nome) => {
+  const p = PDF_PRESETS[nome] || PDF_PRESETS.completo;
+  return { colunas: { ...p.colunas }, indicadores: p.indicadores, parametros: p.parametros };
+};
+
+// A escolha fica no navegador: quem usa o PDF como catálogo não quer
+// remarcar as caixas toda vez.
+const PDF_CHAVE = "pa_pdf_colunas";
+const lerPrefPdf = () => {
+  try {
+    const s = JSON.parse(localStorage.getItem(PDF_CHAVE));
+    if (s?.colunas) {
+      // Coluna nova em versão futura entra ligada em vez de sumir.
+      const colunas = { ...doPreset("completo").colunas, ...s.colunas };
+      return { colunas, indicadores: !!s.indicadores, parametros: !!s.parametros };
+    }
+  } catch {}
+  return doPreset("completo");
+};
+const gravarPrefPdf = (p) => {
+  try { localStorage.setItem(PDF_CHAVE, JSON.stringify(p)); } catch {}
+};
+
 export async function montar(ctx, app, container, opts = {}) {
   const brasil = ctx.perfil?.caminho === "brasil";
   const estado = {
@@ -47,6 +96,8 @@ export async function montar(ctx, app, container, opts = {}) {
     modo: opts.modoPreco || "margem",
     margem: null,
     precosVenda: {},
+    pdf: lerPrefPdf(),   // colunas e blocos que vão para o PDF
+    pdfAberto: false,    // painel de opções visível no resumo
   };
 
   container.innerHTML = skeletonLista(5);
@@ -259,9 +310,10 @@ export async function montar(ctx, app, container, opts = {}) {
       <p class="muted mt-3" style="font-size:12px">Valores estimados. Confirme dólar, frete e taxas antes de comprar.</p>
       ${estado.itens.length ? `<div class="res-acoes mt-3">
         <button class="btn sm" data-acao="salvar">Salvar</button>
-        <button class="btn plain sm" data-acao="exportar-pdf">Exportar PDF</button>
+        <button class="btn plain sm" data-acao="abrir-pdf">Exportar PDF</button>
         <button class="btn plain sm" data-acao="compartilhar">Compartilhar</button>
-        <button class="btn plain sm" data-acao="montar-pedido">Montar pedido</button></div>` : ""}`;
+        <button class="btn plain sm" data-acao="montar-pedido">Montar pedido</button></div>
+        ${estado.pdfAberto ? painelPdf() : ""}` : ""}`;
 
     const barra = el("calc-barra");
     if (barra) barra.innerHTML = estado.itens.length
@@ -269,6 +321,42 @@ export async function montar(ctx, app, container, opts = {}) {
   }
 
   const compLinha = (rot, val) => `<div class="res-d"><span>${rot}</span><span>${brl(val)}</span></div>`;
+
+  // Painel de opções do PDF. Abre dentro do resumo (não é modal: o resumo já
+  // é redesenhado inteiro a cada mudança, e o painel acompanha).
+  function painelPdf() {
+    const p = estado.pdf;
+    const atual = Object.entries(PDF_PRESETS).find(([, v]) =>
+      v.indicadores === p.indicadores && v.parametros === p.parametros &&
+      PDF_COLUNAS.every((c) => !!v.colunas[c.id] === !!p.colunas[c.id]))?.[0];
+
+    const caixa = (id, rotulo, marcado, dica = "") => `
+      <label class="pdf-opt"><input type="checkbox" data-sel="pdf" data-campo="${id}" ${marcado ? "checked" : ""}>
+        <span>${rotulo}${dica ? `<small>${dica}</small>` : ""}</span></label>`;
+
+    return `<div class="pdf-painel mt-3">
+      <div class="row-between">
+        <strong>O que vai no PDF</strong>
+        <button class="link" data-acao="fechar-pdf">Fechar</button>
+      </div>
+      <div class="chips mt-2">${Object.entries(PDF_PRESETS).map(([id, v]) =>
+        `<button class="chip-btn sm${atual === id ? " on" : ""}" data-acao="pdf-preset" data-val="${id}">${v.rotulo}</button>`).join("")}</div>
+      <p class="muted mt-2" style="font-size:12px">Catálogo deixa só o produto e o preço de venda —
+        é a versão que você mostra para o cliente.</p>
+
+      <div class="pdf-opts mt-2">
+        ${PDF_COLUNAS.map((c) => caixa(c.id, c.rotulo, p.colunas[c.id], c.interna ? "seu custo" : "")).join("")}
+      </div>
+      <div class="pdf-opts mt-2">
+        ${caixa("indicadores", "Indicadores", p.indicadores, "totais e margem no rodapé")}
+        ${caixa("parametros", "Parâmetros", p.parametros, "dólar, frete e margem usados")}
+      </div>
+
+      <div class="res-acoes mt-3">
+        <button class="btn sm" data-acao="exportar-pdf">Gerar PDF</button>
+      </div>
+    </div>`;
+  }
 
   function blocoPreco(res) {
     const seletor = `<div class="modo-sel mt-3">
@@ -413,6 +501,17 @@ export async function montar(ctx, app, container, opts = {}) {
         : "Preencha o preço de venda de cada produto.");
       return;
     }
+    const col = estado.pdf.colunas;
+    const visiveis = PDF_COLUNAS.filter((c) => col[c.id]);
+    if (!visiveis.length && !estado.pdf.indicadores) {
+      toast("Escolha pelo menos uma coluna para o PDF.");
+      return;
+    }
+    // Sem nada de custo nem lucro à vista, o documento não é mais uma
+    // simulação: é a lista que o aluno mostra para o cliente dele.
+    const catalogo = !visiveis.some((c) => c.interna)
+      && !estado.pdf.indicadores && !estado.pdf.parametros;
+
     // Soma as linhas em vez de reaproveitar res.custo_total: o total impresso
     // é sempre a soma do que está na tabela, nunca um número de outra conta.
     const soma = (c) => linhas.reduce((s, l) => s + (l[c] || 0), 0);
@@ -430,48 +529,52 @@ export async function montar(ctx, app, container, opts = {}) {
         ? `frete de <b>${n2(estado.fretePct)}%</b> da compra`
         : `frete de <b>${brl(estado.freteValor)}</b> por unidade`;
 
+    // Rodapé da tabela: só faz sentido com alguma coluna que se some.
+    const somaveis = ["custo_total", "venda_total", "lucro"];
+    const temTotal = visiveis.some((c) => somaveis.includes(c.id));
+    const totalDaColuna = {
+      qtd: qtdTotal, custo_total: brl(custoTotal),
+      venda_total: brl(vendaTotal), lucro: brl(lucroTotal),
+    };
+
+    const indicadores = [
+      ["Custo total", brl(custoTotal)],
+      ["Venda total", brl(vendaTotal)],
+      ["Lucro líquido", brl(lucroTotal)],
+      ["Margem sobre a venda", `${n2(margemTotal)}%`],
+      ["Custo por unidade", brl(res.custo_medio)],
+    ];
+
     const corpo = `
       <div class="pdf-topo">
-        <div><b>Paraguai Academy</b><span>Simulação de custo e revenda</span></div>
+        <div><b>Paraguai Academy</b><span>${catalogo ? "Catálogo de produtos" : "Simulação de custo e revenda"}</span></div>
         <div class="pdf-data">${data(new Date().toISOString())}</div>
       </div>
-      <p class="pdf-param">
+      ${estado.pdf.parametros ? `<p class="pdf-param">
         ${estado.itens.length} ${estado.itens.length === 1 ? "produto" : "produtos"} ·
         ${qtdTotal} ${qtdTotal === 1 ? "unidade" : "unidades"} ·
         ${brasil ? "" : `dólar a <b>${brl(estado.cotacao)}</b> · `}${comoFrete} ·
         ${comoPreco}${estado.notaLigada && !brasil ? ` · nota fiscal de <b>${brl(estado.notaValor)}</b>` : ""}
-      </p>
+      </p>` : '<div class="pdf-espaco"></div>'}
       <table class="pdf-tabela">
-        <thead><tr>
-          <th>Produto</th><th>Qtd</th><th>Custo unitário</th><th>Revenda (un.)</th>
-          <th>Custo total</th><th>Venda total</th><th>Lucro líquido</th>
-        </tr></thead>
+        <thead><tr><th>Produto</th>${visiveis.map((c) => `<th>${c.rotulo}</th>`).join("")}</tr></thead>
         <tbody>${linhas.map((l) => `<tr>
           <td>${esc(l.nome)}</td>
-          <td>${l.qtd}</td>
-          <td>${brl(l.custo_unit)}</td>
-          <td>${brl(l.preco_venda)}</td>
-          <td>${brl(l.custo_total)}</td>
-          <td>${brl(l.venda_total)}</td>
-          <td class="pdf-lucro">${brl(l.lucro)}</td>
+          ${visiveis.map((c) => `<td${c.id === "lucro" ? ' class="pdf-lucro"' : ""}>${
+            c.id === "qtd" ? l.qtd : brl(l[c.id])}</td>`).join("")}
         </tr>`).join("")}</tbody>
-        <tfoot><tr>
-          <td>Total</td><td>${qtdTotal}</td><td></td><td></td>
-          <td>${brl(custoTotal)}</td><td>${brl(vendaTotal)}</td><td>${brl(lucroTotal)}</td>
-        </tr></tfoot>
+        ${temTotal ? `<tfoot><tr><td>Total</td>${visiveis.map((c) =>
+          `<td>${totalDaColuna[c.id] ?? ""}</td>`).join("")}</tr></tfoot>` : ""}
       </table>
-      <div class="pdf-resumo">
-        <div><small>Custo total</small><b>${brl(custoTotal)}</b></div>
-        <div><small>Venda total</small><b>${brl(vendaTotal)}</b></div>
-        <div><small>Lucro líquido</small><b>${brl(lucroTotal)}</b></div>
-        <div><small>Margem sobre a venda</small><b>${n2(margemTotal)}%</b></div>
-        <div><small>Custo por unidade</small><b>${brl(res.custo_medio)}</b></div>
-      </div>
-      <p class="pdf-obs">Valores estimados, calculados na plataforma da Paraguai Academy.
-        O dólar, o frete, a nota e o preço de venda mudam a conta — confirme com a loja e com o
-        freteiro antes de fechar a compra. Este documento não é nota fiscal nem orçamento.</p>`;
+      ${estado.pdf.indicadores ? `<div class="pdf-resumo">${indicadores.map(([rot, val]) =>
+        `<div><small>${rot}</small><b>${val}</b></div>`).join("")}</div>` : ""}
+      <p class="pdf-obs">${catalogo
+        ? "Preços sujeitos a alteração e à disponibilidade do fornecedor. Este documento não é nota fiscal nem orçamento."
+        : `Valores estimados, calculados na plataforma da Paraguai Academy.
+           O dólar, o frete, a nota e o preço de venda mudam a conta — confirme com a loja e com o
+           freteiro antes de fechar a compra. Este documento não é nota fiscal nem orçamento.`}</p>`;
 
-    imprimirDocumento(corpo, `Simulacao Paraguai Academy`);
+    imprimirDocumento(corpo, catalogo ? "Catalogo" : "Simulacao Paraguai Academy");
   }
 
   function montarPedido() {
@@ -524,6 +627,14 @@ export async function montar(ctx, app, container, opts = {}) {
   container.onchange = (ev) => {
     const t = ev.target;
     if (t.dataset?.campo === "margemCustom") { const v = +t.value; estado.margem = v > 0 ? v / 100 : null; atualizarResumo(); return; }
+    if (t.dataset?.sel === "pdf") {
+      const campo = t.dataset.campo;
+      if (campo === "indicadores" || campo === "parametros") estado.pdf[campo] = t.checked;
+      else estado.pdf.colunas[campo] = t.checked;
+      gravarPrefPdf(estado.pdf);
+      atualizarResumo();  // redesenha para o preset marcado acompanhar
+      return;
+    }
     if (t.dataset?.sel === "nota") { estado.notaLigada = t.checked; renderCustos(); atualizarResumo(); }
   };
 
@@ -547,6 +658,9 @@ export async function montar(ctx, app, container, opts = {}) {
     if (ac === "modo") { estado.modo = b.dataset.val; atualizarResumo(); return; }
     if (ac === "margem") { estado.margem = +b.dataset.val; atualizarResumo(); return; }
     if (ac === "salvar") { salvar(); return; }
+    if (ac === "abrir-pdf") { estado.pdfAberto = true; atualizarResumo(); return; }
+    if (ac === "fechar-pdf") { estado.pdfAberto = false; atualizarResumo(); return; }
+    if (ac === "pdf-preset") { estado.pdf = doPreset(b.dataset.val); gravarPrefPdf(estado.pdf); atualizarResumo(); return; }
     if (ac === "exportar-pdf") { exportarPDF(); return; }
     if (ac === "compartilhar") {
       const texto = textoResumo();
